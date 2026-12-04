@@ -1,4 +1,5 @@
 import { Routes, Route } from "react-router-dom";
+import { lazy, Suspense } from "react";
 import { Toaster } from "react-hot-toast";
 
 // Public Pages
@@ -18,6 +19,7 @@ import BoatOwnerDashboard from "./Pages/Public/owner/BoatOwnerDashboard";
 import BoatOwnerBoats from "./Pages/Public/owner/BoatOwnerBoats";
 import BoatOwnerBoatDetails from "./Pages/Public/owner/BoatOwnerBoatDetails";
 import OwnerTrips from "./Pages/Public/owner/OwnerTrips";
+import OwnerLiveTracking from "./Pages/Public/owner/OwnerLiveTracking";
 import AddNewBoat from "./Pages/Public/owner/AddNewBoat";
 import Maintenance from "./Pages/Public/owner/Maintenance";
 import MaintenanceEngine from "./Pages/Public/owner/MaintenanceEngine";
@@ -32,6 +34,7 @@ import BoatDriverDashboard from "./Pages/Public/driver/BoatDriverDashboard";
 import AssignedBoatQR from "./Pages/Public/driver/AssignedBoatQR";
 import DriverTrips from "./Pages/Public/driver/DriverTrips";
 import Emergency from "./Pages/Public/driver/Emergency";
+import DriverMessages from "./Pages/Public/driver/Messages";
 
 // Shared
 import WeatherDashboard from "./Pages/Public/WeatherDashboard";
@@ -41,6 +44,8 @@ import Profile from "./Pages/Public/Profile";
 import Settings from "./Pages/Public/Settings";
 import SignalIndicator from "./Pages/Public/SignalIndicator";
 import Notifications from "./Pages/Public/owner/Notifications";
+import OwnerMessages from "./Pages/Public/owner/Messages";
+import DriverLiveLocationTracker from "./components/DriverLiveLocationTracker";
 
 // Protected Route
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -53,6 +58,9 @@ import AdminUsers from './Pages/AdminUsers';
 import AdminEmergencies from './Pages/AdminEmergencies';
 import AdminWeather from './Pages/AdminWeather';
 
+// Fish transportation module (transport manager dashboard), loaded on demand
+const TransportApp = lazy(() => import('./Pages/transport/TransportApp'));
+
 import './App.css'
 import TourOverlay from './components/TourOverlay';
 
@@ -61,6 +69,7 @@ import TourOverlay from './components/TourOverlay';
 function App() {
   return (
     <>
+      <DriverLiveLocationTracker />
       <Routes>
         {/* ============ PUBLIC ROUTES ============ */}
         <Route path="/" element={<HomePage />} />
@@ -111,6 +120,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["owner"]}>
               <OwnerTrips />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/gps-tracking"
+          element={
+            <ProtectedRoute allowedRoles={["owner", "driver"]}>
+              <OwnerLiveTracking />
             </ProtectedRoute>
           }
         />
@@ -184,6 +201,14 @@ function App() {
           }
         />
         <Route
+          path="/driver/navigation"
+          element={
+            <ProtectedRoute allowedRoles={["driver"]}>
+              <OwnerLiveTracking />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/gps-save"
           element={
             <ProtectedRoute allowedRoles={["driver"]}>
@@ -196,6 +221,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["driver"]}>
               <Emergency />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/driver/messages"
+          element={
+            <ProtectedRoute allowedRoles={["driver"]}>
+              <DriverMessages />
             </ProtectedRoute>
           }
         />
@@ -257,6 +290,14 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/owner/messages"
+          element={
+            <ProtectedRoute allowedRoles={["owner"]}>
+              <OwnerMessages />
+            </ProtectedRoute>
+          }
+        />
 
         {/* ============ ADMIN ROUTES ============ */}
         <Route path="/dw-admin" element={<AdminLogin />} />
@@ -305,6 +346,17 @@ function App() {
           }
         />
 
+        {/* ============ TRANSPORT MANAGER ============ */}
+        <Route
+          path="/transport/*"
+          element={
+            <ProtectedRoute allowedRoles={["transport_manager"]}>
+              <Suspense fallback={<div className="p-10 text-center text-sm text-slate-500">Loading…</div>}>
+                <TransportApp />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
       </Routes>
           <TourOverlay />
       <Toaster position="top-right" reverseOrder={false} />
