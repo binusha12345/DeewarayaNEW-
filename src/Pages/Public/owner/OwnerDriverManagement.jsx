@@ -17,6 +17,7 @@ const OwnerDriverManagement = ({ boats = [] }) => {
   const [editForm, setEditForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [approvingDriverId, setApprovingDriverId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -108,6 +109,21 @@ const OwnerDriverManagement = ({ boats = [] }) => {
     }
   };
 
+  const respondToRegistration = async (driver, decision) => {
+    setApprovingDriverId(driver._id);
+    setError("");
+    setNotice("");
+    try {
+      const { data } = await api.patch(`/boats/drivers/${driver._id}/approval`, { decision });
+      setNotice(data.message || "Driver registration updated.");
+      await loadDrivers();
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || "Could not update driver registration.");
+    } finally {
+      setApprovingDriverId("");
+    }
+  };
+
   const fields = (values, setter) => (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {[
@@ -196,21 +212,46 @@ const OwnerDriverManagement = ({ boats = [] }) => {
                       <p className="font-semibold text-slate-900">{driver.name}</p>
                       <p className="text-sm text-slate-600">{driver.email} · {driver.phone}</p>
                       <p className="mt-1 text-xs text-slate-500">
-                        Boat: {driver.boatId?.boatName || "Not assigned"} · Status: {driver.accountStatus || driver.status || "active"}
+                        Boat: {driver.boatId?.boatName || "Not assigned"} · Status: {driver.accountStatus === "approval_pending" ? "Awaiting your approval" : driver.accountStatus || driver.status || "active"}
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => beginEdit(driver)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Edit</button>
-                      {driver.accountStatus === "invited" ? (
-                        <button type="button" onClick={() => resendInvitation(driver)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Resend Invite</button>
+                      {driver.accountStatus === "approval_pending" ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => respondToRegistration(driver, "approved")}
+                            disabled={approvingDriverId === driver._id}
+                            className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => respondToRegistration(driver, "rejected")}
+                            disabled={approvingDriverId === driver._id}
+                            className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        </>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => changeDriverStatus(driver)}
-                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700"
-                        >
-                          {driver.accountStatus === "deactivated" ? "Activate" : "Deactivate"}
-                        </button>
+                        <>
+                          <button type="button" onClick={() => beginEdit(driver)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Edit</button>
+                          {driver.status === "rejected" ? (
+                            <span className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">Rejected</span>
+                          ) : driver.accountStatus === "invited" ? (
+                            <button type="button" onClick={() => resendInvitation(driver)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Resend Invite</button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => changeDriverStatus(driver)}
+                              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700"
+                            >
+                              {driver.accountStatus === "deactivated" ? "Activate" : "Deactivate"}
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
