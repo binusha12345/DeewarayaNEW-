@@ -48,9 +48,12 @@ const DailyCalculation = () => {
   const [loading, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [dailySaveSuccess, setDailySaveSuccess] = useState(false);
+  const [boats, setBoats] = useState([]);
+  const [selectedBoatId, setSelectedBoatId] = useState("");
+  const [boatLoadError, setBoatLoadError] = useState("");
 
   const [fishEntries, setFishEntries] = useState([
-    { fishName: "", quantity: "", pricePerUnit: "", unit: "kg" },
+    { fishName: "", quantity: "", pricePerUnit: "", unit: "kg", qualityGrade: "", spoiledQuantity: "", expectedPricePerUnit: "" },
   ]);
 
   const [expenses, setExpenses] = useState([
@@ -61,6 +64,9 @@ const DailyCalculation = () => {
 
   useEffect(() => {
     fetchPastEntries();
+    api.get("/boats")
+      .then(({ data }) => setBoats(Array.isArray(data) ? data : []))
+      .catch((err) => setBoatLoadError(err.response?.data?.message || "Could not load boats."));
   }, []);
 
   const fetchPastEntries = async () => {
@@ -89,7 +95,7 @@ const DailyCalculation = () => {
   const addFishEntry = () => {
     setFishEntries([
       ...fishEntries,
-      { fishName: "", quantity: "", pricePerUnit: "", unit: "kg" },
+      { fishName: "", quantity: "", pricePerUnit: "", unit: "kg", qualityGrade: "", spoiledQuantity: "", expectedPricePerUnit: "" },
     ]);
   };
 
@@ -157,11 +163,17 @@ const DailyCalculation = () => {
     try {
       await api.post("/finance/daily", {
         date,
+        boatId: selectedBoatId || undefined,
         fishEntries: validFish.map((f) => ({
           fishName: f.fishName,
           quantity: parseFloat(f.quantity),
           pricePerUnit: parseFloat(f.pricePerUnit),
           unit: f.unit,
+          qualityGrade: f.qualityGrade || null,
+          spoiledQuantity: parseFloat(f.spoiledQuantity) || 0,
+          expectedPricePerUnit: f.expectedPricePerUnit
+            ? parseFloat(f.expectedPricePerUnit)
+            : null,
         })),
         expenses: validExpenses.map((e) => ({
           category: e.category,
@@ -180,8 +192,9 @@ const DailyCalculation = () => {
 
       // Reset form for next entry
       setFishEntries([
-        { fishName: "", quantity: "", pricePerUnit: "", unit: "kg" },
+        { fishName: "", quantity: "", pricePerUnit: "", unit: "kg", qualityGrade: "", spoiledQuantity: "", expectedPricePerUnit: "" },
       ]);
+      setSelectedBoatId("");
       setExpenses([
         { category: "fuel", description: "", amount: "", fuelLiters: "" },
       ]);
@@ -345,16 +358,33 @@ const DailyCalculation = () => {
 
             {/* Date Picker */}
             <div className="bg-white rounded-xl shadow p-4 mb-6">
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                {t('dailyCalculation.selectDate')}
-              </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full md:w-64 px-4 py-2 border border-gray-300 rounded-lg 
-                           focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <label className="block text-sm font-semibold text-gray-700">
+                  {t('dailyCalculation.selectDate')}
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="mt-2 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </label>
+                <label className="block text-sm font-semibold text-gray-700">
+                  {t("finance.analytics.boat", "Boat (optional)")}
+                  <select
+                    value={selectedBoatId}
+                    onChange={(e) => setSelectedBoatId(e.target.value)}
+                    className="mt-2 w-full px-4 py-2 border border-gray-300 rounded-lg"
+                  >
+                    <option value="">{t("finance.analytics.unassignedBoat", "Do not assign to a boat")}</option>
+                    {boats.map((boat) => (
+                      <option key={boat._id} value={boat._id}>
+                        {boat.boatName} ({boat.registrationNumber})
+                      </option>
+                    ))}
+                  </select>
+                  {boatLoadError && <span className="mt-1 block text-xs text-red-600" role="alert">{boatLoadError}</span>}
+                </label>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -372,6 +402,9 @@ const DailyCalculation = () => {
                     <FaPlus /> Add Fish
                   </button>
                 </div>
+                <p className="mb-4 text-xs text-gray-500">
+                  Quantity is the saleable amount; enter spoiled or damaged amount separately. The optional expected price is used as the loss benchmark.
+                </p>
 
                 {fishEntries.map((fish, index) => (
                   <div
@@ -393,7 +426,7 @@ const DailyCalculation = () => {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                       <input
                         type="text"
                         placeholder={t("dailyCalculation.fishName")}
@@ -435,6 +468,35 @@ const DailyCalculation = () => {
                         }
                         className="px-3 py-2 border border-gray-300 rounded-lg 
                                    focus:ring-2 focus:ring-green-500 text-sm"
+                      />
+                      <select
+                        value={fish.qualityGrade}
+                        onChange={(e) => updateFishEntry(index, "qualityGrade", e.target.value)}
+                        aria-label={t("finance.analytics.qualityGrade", "Fish quality grade")}
+                        className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                      >
+                        <option value="">{t("finance.analytics.gradeNotRecorded", "Quality not recorded")}</option>
+                        <option value="A">{t("finance.analytics.gradeA", "Grade A")}</option>
+                        <option value="B">{t("finance.analytics.gradeB", "Grade B")}</option>
+                        <option value="C">{t("finance.analytics.gradeC", "Grade C")}</option>
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder={t("finance.analytics.spoiledQuantity", "Spoiled / damaged quantity")}
+                        value={fish.spoiledQuantity}
+                        onChange={(e) => updateFishEntry(index, "spoiledQuantity", e.target.value)}
+                        className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder={t("finance.analytics.expectedUnitPrice", "Expected price / unit (optional)")}
+                        value={fish.expectedPricePerUnit}
+                        onChange={(e) => updateFishEntry(index, "expectedPricePerUnit", e.target.value)}
+                        className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
                       />
                     </div>
 
