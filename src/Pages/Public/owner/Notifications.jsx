@@ -11,6 +11,7 @@ export default function Notifications() {
   const { t } = useTranslation();
   const [notifications, setNotifications] = useState([]);
   const [sharingRequestId, setSharingRequestId] = useState("");
+  const [respondingDriverId, setRespondingDriverId] = useState("");
   const [actionError, setActionError] = useState("");
   const token = localStorage.getItem("token");
 
@@ -23,6 +24,9 @@ export default function Notifications() {
     const socket = io(API_ORIGIN, { auth: { token }, transports: ["websocket", "polling"] });
     socket.on("notification:new", (notification) => {
       setNotifications((current) => [notification, ...current.filter((item) => item._id !== notification._id)]);
+    });
+    socket.on("notification:updated", (notification) => {
+      setNotifications((current) => current.map((item) => item._id === notification._id ? notification : item));
     });
     return () => {
       active = false;
@@ -52,6 +56,21 @@ export default function Notifications() {
     }
   };
 
+  const respondToDriverRegistration = async (notification, decision) => {
+    const driverId = notification.requester?._id;
+    if (!driverId) return;
+    setRespondingDriverId(driverId);
+    setActionError("");
+    try {
+      const { data } = await api.patch(`/boats/drivers/${driverId}/approval`, { decision });
+      setNotifications((current) => current.map((item) => item._id === data.notification._id ? data.notification : item));
+    } catch (error) {
+      setActionError(error.response?.data?.message || "Could not update driver registration.");
+    } finally {
+      setRespondingDriverId("");
+    }
+  };
+
   return (
     <div className="flex h-screen overflow-hidden bg-slate-100 text-slate-900">
       <OwnerSidebar />
@@ -72,6 +91,7 @@ export default function Notifications() {
                 <p className="px-5 py-12 text-center text-sm text-slate-500">{t("notifications.empty")}</p>
               ) : notifications.map((item) => {
                 const isQrRequest = item.type === "qr_request";
+                const isDriverRegistration = item.type === "driver_registration";
                 const isSafeUpdate = item.type === "emergency_safe";
                 return (
                   <article key={item._id} className={`flex items-start gap-4 px-4 py-5 sm:px-6 ${item.readAt ? "bg-white" : "bg-cyan-50/60"}`}>
@@ -110,6 +130,35 @@ export default function Notifications() {
                                 {sharingRequestId === item._id ? t("notifications.qr.sharing") : t("notifications.qr.shareButton")}
                               </button>
                             </>
+                          )}
+                        </div>
+                      )}
+                      {isDriverRegistration && (
+                        <div className="mt-3 flex flex-wrap items-center gap-3">
+                          {item.requestStatus === "pending" ? (
+                            <>
+                              <span className="text-xs font-semibold text-slate-600">
+                                Registration from {item.requester?.name || "a Boat Driver"}
+                              </span>
+                              <button
+                                onClick={() => respondToDriverRegistration(item, "approved")}
+                                disabled={respondingDriverId === item.requester?._id}
+                                className="rounded-md bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+                              >
+                                {respondingDriverId === item.requester?._id ? "Saving…" : "Approve driver"}
+                              </button>
+                              <button
+                                onClick={() => respondToDriverRegistration(item, "rejected")}
+                                disabled={respondingDriverId === item.requester?._id}
+                                className="rounded-md border border-red-300 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-60"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          ) : (
+                            <span className={`text-xs font-bold ${item.requestStatus === "approved" ? "text-emerald-700" : "text-red-700"}`}>
+                              Registration {item.requestStatus}
+                            </span>
                           )}
                         </div>
                       )}
