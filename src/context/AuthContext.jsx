@@ -30,6 +30,15 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
+  useEffect(() => {
+    const handleExpiredSession = () => {
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener("auth:session-expired", handleExpiredSession);
+    return () => window.removeEventListener("auth:session-expired", handleExpiredSession);
+  }, []);
+
   // ============ USER LOGIN (Owner/Driver) ============
   const login = (data) => {
     localStorage.setItem("token", data.token);
