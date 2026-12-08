@@ -11,14 +11,12 @@ import { FaEye, FaEyeSlash } from "react-icons/fa";
 import {
   fadeInUp,
   fadeInLeft,
-  staggerContainer,
 } from "../../animations";
 
 const Register = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
-    role: "owner",
     name: "",
     email: "",
     phone: "",
@@ -48,22 +46,8 @@ const Register = () => {
     try {
       setLoading(true);
       const res = await api.post("/auth/register", formData);
-      const token = res.data.token;
-      const user = res.data.user;
-      const role = user?.role;
-
-      localStorage.setItem("token", token);
-      localStorage.setItem("user", JSON.stringify(user));
-
       toast.success(res.data.message || t('register.successMsg'));
-
-      if (role === "owner") {
-        navigate("/login");
-      } else if (role === "driver") {
-        navigate("/login");
-      } else {
-        navigate("/");
-      }
+      navigate("/login");
     } catch (err) {
       toast.error(err.response?.data?.message || t('register.failedMsg'));
     } finally {
@@ -233,46 +217,12 @@ const Register = () => {
 
             <form data-tour="register-form" onSubmit={handleSubmit} className="space-y-4">
 
-              {/* Role Selection */}
               <motion.div
                 variants={fadeInUp}
                 transition={{ duration: 0.5, ease: "easeOut" }}
+                className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900"
               >
-                <label className="register-label text-[14px] font-semibold tracking-widest uppercase text-black-500 block mb-1">
-                  {t('register.selectRole')}
-                </label>
-                <div className="flex gap-6">
-                  <motion.label
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className="flex items-center gap-2 cursor-pointer"
-                  >
-                    <input
-                      type="radio"
-                      name="role"
-                      value="owner"
-                      checked={formData.role === "owner"}
-                      onChange={handleChange}
-                      className="accent-[#001e40] w-4 h-4"
-                    />
-                    <span className="text-[14px] text-gray-800">{t('register.boatOwner')}</span>
-                  </motion.label>
-                  <motion.label
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className="flex items-center gap-2 cursor-pointer"
-                  >
-                    <input
-                      type="radio"
-                      name="role"
-                      value="driver"
-                      checked={formData.role === "driver"}
-                      onChange={handleChange}
-                      className="accent-[#001e40] w-4 h-4"
-                    />
-                    <span className="text-[14px] text-black-800">{t('register.boatDriver')}</span>
-                  </motion.label>
-                </div>
+                Boat Owner applications are reviewed by an Admin. Boat Driver accounts are created by verified Boat Owners.
               </motion.div>
 
               {/* Name */}
