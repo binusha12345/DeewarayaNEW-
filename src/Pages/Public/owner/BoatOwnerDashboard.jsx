@@ -26,6 +26,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import api from '../../../services/api';
 import { formatDistance, tempUnit, tempValue, useUserSettings, windUnitLabel, windValue } from '../../../services/userSettings';
+import OwnerDriverManagement from './OwnerDriverManagement';
 
 const lkr = (n, compact = true) =>
   `LKR ${new Intl.NumberFormat('en-LK', compact ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }).format(Math.round(n || 0))}`;
@@ -420,6 +421,7 @@ const BoatOwnerDashboard = () => {
               </div>
             </div>
           </div>
+          <OwnerDriverManagement boats={data.fleet} />
           </>
           )}
 
