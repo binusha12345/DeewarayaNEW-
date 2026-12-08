@@ -31,6 +31,19 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
     return <Navigate to="/login" replace />;
   }
 
+  const accountInactive =
+    (user.accountStatus && user.accountStatus !== 'active') ||
+    user.status === 'banned' ||
+    user.status === 'deactivated' ||
+    user.status === 'rejected';
+  const ownerUnverified =
+    user.role === 'owner' &&
+    user.verified !== true &&
+    user.verificationStatus !== 'verified';
+  if (accountInactive || ownerUnverified || user.role === 'owner_applicant') {
+    return <Navigate to="/login" replace />;
+  }
+
   // Check role
   if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
     // Redirect to their correct dashboard
