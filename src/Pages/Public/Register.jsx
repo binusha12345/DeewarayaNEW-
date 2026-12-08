@@ -24,6 +24,8 @@ const Register = () => {
     address: "",
     password: "",
     confirmPassword: "",
+    accountType: "owner",
+    boatRegistrationNumber: "",
   });
 
   const [loading, setLoading] = useState(false);
@@ -45,7 +47,10 @@ const Register = () => {
 
     try {
       setLoading(true);
-      const res = await api.post("/auth/register", formData);
+      const { accountType, ...registrationData } = formData;
+      const res = accountType === "driver"
+        ? await api.post("/auth/register-driver", registrationData)
+        : await api.post("/auth/register", registrationData);
       toast.success(res.data.message || t('register.successMsg'));
       navigate("/login");
     } catch (err) {
@@ -222,8 +227,44 @@ const Register = () => {
                 transition={{ duration: 0.5, ease: "easeOut" }}
                 className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900"
               >
-                Boat Owner applications are reviewed by an Admin. Boat Driver accounts are created by verified Boat Owners.
+                {formData.accountType === "driver"
+                  ? "Boat Driver registrations are sent to the Boat Owner for approval. You can sign in after approval."
+                  : "Boat Owners can sign in as soon as their account is created."}
               </motion.div>
+
+              <motion.div variants={fadeInUp} transition={{ duration: 0.5, ease: "easeOut" }}>
+                <label className="register-label text-[12px] font-semibold tracking-widest uppercase text-black-500 block">
+                  Register as
+                </label>
+                <select
+                  name="accountType"
+                  value={formData.accountType}
+                  onChange={handleChange}
+                  className="register-input w-full bg-white rounded-xl px-4 py-2 text-[12px] text-black-800 outline-none border-b-2 border-transparent focus:border-[#001e40]"
+                >
+                  <option value="owner">Boat Owner</option>
+                  <option value="driver">Boat Driver</option>
+                </select>
+              </motion.div>
+
+              {formData.accountType === "driver" && (
+                <motion.div variants={fadeInUp} transition={{ duration: 0.5, ease: "easeOut" }}>
+                  <label className="register-label text-[12px] font-semibold tracking-widest uppercase text-black-500 block">
+                    Boat registration number
+                  </label>
+                  <motion.input
+                    type="text"
+                    name="boatRegistrationNumber"
+                    value={formData.boatRegistrationNumber}
+                    onChange={handleChange}
+                    placeholder="Enter your boat registration number"
+                    required
+                    whileFocus={{ scale: 1.02 }}
+                    transition={{ type: "spring", stiffness: 300 }}
+                    className="register-input w-full bg-white rounded-xl px-4 py-2 text-[12px] text-black-800 outline-none border-b-2 border-transparent focus:border-[#001e40] transition-all duration-200 placeholder-gray-400"
+                  />
+                </motion.div>
+              )}
 
               {/* Name */}
               <motion.div variants={fadeInUp} transition={{ duration: 0.5, ease: "easeOut" }}>
